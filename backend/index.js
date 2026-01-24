@@ -2,8 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import { initDB } from './src/services/db.mjs';
 import { initRAG } from './src/services/rag.mjs';
-// import { initAgent, askAgent, approveAction } from './src/services/agent.mjs';
-import { initAgent, askAgent } from './src/services/agent.mjs';
+import { initAgent, askAgent, resumeAgent } from './src/services/agent.mjs';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -24,14 +23,16 @@ const startServer = async () => {
         app.post('/api/chat', async (req, res) => {
             const { message, history } = req.body;
             const response = await askAgent(message, history);
-            res.json({ reply: response });
+            console.log("Chat Response:", response);
+            res.json(response);
         });
 
-        // app.post('/api/approve', async (req, res) => {
-        //     const { threadId } = req.body;
-        //     const reply = await approveAction(threadId);
-        //     res.json({ reply });
-        // });
+        app.post('/api/approve', async (req, res) => {
+            const { threadId } = req.body;
+            const response = await resumeAgent(threadId);
+            console.log("Approval Response:", response);
+            res.json(response);
+        });
 
         app.listen(PORT, () => {
             console.log(`Server is running on http://localhost:${PORT}`);

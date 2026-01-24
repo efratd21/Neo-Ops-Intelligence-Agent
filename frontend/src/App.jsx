@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Box, Container, Paper, TextField, IconButton, Typography,
-  List, ListItem, CircularProgress, AppBar, Toolbar, Avatar, Divider
+  List, ListItem, CircularProgress, AppBar, Toolbar, Avatar, Collapse, Button
 } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
@@ -15,6 +15,7 @@ const App = () => {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef(null);
+  const [pendingApproval, setPendingApproval] = useState(null);
 
   // גלילה אוטומטית לסוף הצ'אט
   const scrollToBottom = () => {
@@ -24,6 +25,8 @@ const App = () => {
   useEffect(scrollToBottom, [messages]);
 
   const handleSend = async () => {
+    console.log("handleSend");
+
     if (!input.trim()) return;
 
     const userMsg = { text: input, sender: 'user' };
@@ -33,13 +36,20 @@ const App = () => {
 
     try {
       // קריאה ל-Backend שבנינו
-      const response = await axios.post('http://localhost:5000/api/chat', { 
+      const response = await axios.post('http://localhost:5000/api/chat', {
         message: input,
         threadId: "user-session-1" // לניהול זיכרון ב-LangGraph
       });
+      console.log("response:", response.data);
 
-      const aiMsg = { text: response.data.reply, sender: 'ai' };
-      setMessages(prev => [...prev, aiMsg]);
+      if (response.data.status === "PENDING_APPROVAL") {
+        console.log("Pending approval needed");
+        setPendingApproval(response.data);
+      } else {
+        console.log("Received AI response");   
+        const aiMsg = { text: response.data.reply, sender: 'ai' };
+        setMessages(prev => [...prev, aiMsg]);
+      }
     } catch (error) {
       console.error("Frontend Error:", error);
       setMessages(prev => [...prev, { text: "מצטער, חלה שגיאה בחיבור לשרת. וודאי שה-Backend רץ.", sender: 'ai' }]);
@@ -47,38 +57,15 @@ const App = () => {
       setLoading(false);
     }
   };
-  // const handleSend = async () => {
-  //   // ... (שליחת ההודעה למערכת)
-  //   try {
-  //     const response = await axios.post('http://localhost:5000/api/chat', { message: input });
 
-  //     if (response.data.status === "PENDING_APPROVAL") {
-  //       const toolName = response.data.toolCall.name;
-  //       const toolArgs = JSON.stringify(response.data.toolCall.args);
+  const handleApprove = async () => {
+    console.log("handleApprove");
 
-  //       // הוספת הודעה לממשק שמבקשת אישור
-  //       setMessages(prev => [...prev, {
-  //         text: `הסוכן מעוניין להשתמש בכלי ${toolName} עם הפרמטרים: ${toolArgs}. האם לאשר?`,
-  //         sender: 'ai',
-  //         isApprovalRequired: true,
-  //         threadId: response.data.threadId
-  //       }]);
-  //     } else {
-  //       setMessages(prev => [...prev, { text: response.data.reply, sender: 'ai' }]);
-  //     }
-  //   } catch (error) {
-  //     console.error("Frontend Error:", error);
-  //     setMessages(prev => [...prev, { text: "מצטער, חלה שגיאה בחיבור לשרת. וודאי שה-Backend רץ.", sender: 'ai' }]);
-  //   } finally {
-  //     setLoading(false);
-  //   }
-  // };
-
-  const onApprove = async (threadId) => {
     setLoading(true);
-    const response = await axios.post('http://localhost:5000/api/approve', { threadId });
+    const response = await axios.post('http://localhost:5000/api/approve', { threadId: pendingApproval.threadId });
     setMessages(prev => [...prev, { text: response.data.reply, sender: 'ai' }]);
     setLoading(false);
+    setPendingApproval(null);
   };
 
   return (
@@ -126,6 +113,7 @@ const App = () => {
                   maxWidth: '85%',
                   whiteSpace: 'pre-line' // שומר על ירידות שורה
                 }}>
+                  {console.log('msg.text:', msg.text, typeof msg.text)}
                   <Typography variant="body1">{msg.text}</Typography>
                 </Paper>
               </ListItem>
@@ -139,6 +127,29 @@ const App = () => {
             <div ref={messagesEndRef} />
           </List>
         </Paper>
+        {/* הודעת אישור שאילתה */}
+
+        <Collapse in={!!pendingApproval}>
+
+          <Paper sx={{ p: 2, border: '2px solid #ed6c02', bgcolor: '#fff4e5', mt: 2 }}>
+
+            <Typography variant="subtitle2" color="warning.main">אישור פעולת סוכן ({pendingApproval?.toolName}):</Typography>
+
+            <Box sx={{ bgcolor: '#1e1e1e', color: '#4fc3f7', p: 1.5, borderRadius: 1, my: 1, fontFamily: 'monospace' }}>
+
+              {pendingApproval?.query}
+
+            </Box>
+
+            <Button variant="contained" color="warning" onClick={handleApprove} disabled={loading}>
+
+              אשר הרצת שאילתה
+
+            </Button>
+
+          </Paper>
+
+        </Collapse>
       </Container>
 
       {/* אזור הקלט */}

@@ -1,5 +1,4 @@
 import sqlite3 from 'sqlite3';
-import path from 'path';
 
 // יצירת חיבור למסד נתונים בזיכרון (Memory) לצרכי דמו
 
@@ -7,6 +6,8 @@ const sqlite = sqlite3.verbose();
 const db = new sqlite.Database(":memory:");
 
 export const initDB = () => {
+  console.log("initDB");
+  
   return new Promise((resolve, reject) => {
     db.serialize(() => {
       // טבלת מוצרים
